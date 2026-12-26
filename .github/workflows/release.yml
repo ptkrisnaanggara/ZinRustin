@@ -191,7 +191,7 @@ jobs:
           New-Item -ItemType Directory -Force "dist/$dir" | Out-Null
           Copy-Item target/x86_64-pc-windows-msvc/release/zinrustin.exe "dist/$dir/ZinRustin.exe"
           Copy-Item target/x86_64-pc-windows-msvc/release/zin.exe "dist/$dir/zin.exe"
-          Copy-Item README.md, LICENSE,, THIRD_PARTY_NOTICES.md, "dist/$dir/"
+          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md "dist/$dir/"
           Compress-Archive -Path "dist/$dir/*" -DestinationPath "dist/$dir.zip"
           Remove-Item -Recurse "dist/$dir"
 
