@@ -289,6 +289,7 @@ impl TempDir {
             let n = COUNTER.fetch_add(1, Ordering::Relaxed);
             let stamp = now() as u64 % 1_000_000_007;
             let path = parent.join(format!("zin-{}-{n}-{stamp:x}", std::process::id()));
+            #[cfg_attr(not(unix), allow(unused_mut))]
             let mut builder = fs::DirBuilder::new();
             #[cfg(unix)]
             std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);

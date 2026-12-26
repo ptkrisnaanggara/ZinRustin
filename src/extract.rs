@@ -497,6 +497,7 @@ impl Extractor<'_> {
         if let Ok(meta) = fs::metadata(&dest) {
             let mut permissions = meta.permissions();
             if permissions.readonly() {
+                #[allow(clippy::permissions_set_readonly_false)] // Windows only
                 permissions.set_readonly(false);
                 let _ = fs::set_permissions(&dest, permissions);
             }

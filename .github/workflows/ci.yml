@@ -34,3 +34,4 @@ jobs:
         if: runner.os == 'Linux'
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+        if: ${{ !cancelled() }}
