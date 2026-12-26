@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZinRustin: pengelola arsip RAR, ZIP, dan 7z</title>
+<meta name="description" content="Pengelola arsip gratis untuk Linux, Windows, dan macOS. Free archive manager for RAR, ZIP, 7z, TAR and more.">
+<meta property="og:title" content="ZinRustin">
+<meta property="og:description" content="Buat dan buka RAR, ZIP, 7z, TAR, dan banyak format lain di Linux, Windows, dan macOS.">
+<meta property="og:image" content="https://ptkrisnaanggara.github.io/ZinRustin/main.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme: light dark; --bg:#fff; --fg:#182238; --soft:#55617a; --line:#d7deea; --panel:#f1f5fb; --blue:#1f5fc4; --on-blue:#fff; --amber:#f5a02e; }
+@media (prefers-color-scheme: dark) { :root { --bg:#12161f; --fg:#e8ecf5; --soft:#a3aec4; --line:#2c3547; --panel:#1a202c; --blue:#7db0ff; --on-blue:#0c1a33; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:1.0625rem/1.6 system-ui, "Segoe UI", Ubuntu, sans-serif; }
+html[lang=id] [data-l=en], html[lang=en] [data-l=id] { display:none; }
+.wrap { max-width:66rem; margin-inline:auto; padding-inline:1.25rem; }
+a { color:var(--blue); }
+:focus-visible { outline:3px solid var(--amber); outline-offset:2px; }
+header { display:flex; align-items:center; gap:.7rem; padding-block:1rem; }
+header img { width:2.25rem; height:2.25rem; }
+header strong { font-size:1.15rem; margin-right:auto; }
+button { font:inherit; color:inherit; background:none; border:1px solid var(--line); border-radius:.4rem; padding:.3rem .75rem; cursor:pointer; }
+h1 { font-size:clamp(2rem, 5.5vw, 3.4rem); line-height:1.1; letter-spacing:-.025em; margin:2.5rem 0 1rem; max-width:18ch; text-wrap:balance; }
+h2 { font-size:1.6rem; line-height:1.25; margin:0 0 1rem; }
+p { max-width:62ch; }
+.lead { font-size:1.2rem; color:var(--soft); margin:0 0 1.75rem; }
+section { padding-block:3rem; border-top:1px solid var(--line); }
+.main { display:inline-block; background:var(--blue); color:var(--on-blue); font-weight:600; text-decoration:none; padding:.75rem 1.4rem; border-radius:.5rem; }
+.shot { display:block; width:100%; height:auto; border-radius:.6rem; border:1px solid var(--line); margin:2.5rem 0 3rem; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; vertical-align:top; padding:.75rem 1rem .75rem 0; border-bottom:1px solid var(--line); }
+th { font-weight:600; white-space:nowrap; width:11rem; }
+@media (max-width:40rem) { th { width:auto; } }
+pre { background:var(--panel); border-left:4px solid var(--amber); padding:1rem 1.25rem; overflow-x:auto; font:.95rem/1.7 ui-monospace, Consolas, "Ubuntu Mono", monospace; }
+code { font-family:ui-monospace, Consolas, "Ubuntu Mono", monospace; font-size:.92em; overflow-wrap:anywhere; }
+pre code { font-size:1em; overflow-wrap:normal; }
+li { margin-bottom:.5rem; max-width:62ch; }
+footer { border-top:1px solid var(--line); padding-block:2rem 3rem; color:var(--soft); font-size:.95rem; }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <img src="icon.svg" alt=""><strong>ZinRustin</strong>
+  <a href="https://github.com/ptkrisnaanggara/ZinRustin">GitHub</a>
+  <button type="button" id="lang"><span data-l="id" lang="en">English</span><span data-l="en" lang="id">Indonesia</span></button>
+</header>
+<main class="wrap">
+  <h1><span data-l="id">Buat dan buka RAR, ZIP, dan 7z di komputer apa pun</span><span data-l="en">Create and open RAR, ZIP and 7z on any computer</span></h1>
+  <p class="lead"><span data-l="id">Pengelola arsip gratis dan terbuka untuk Windows, macOS, dan Linux, dengan jendela dan baris perintah.</span><span data-l="en">A free, open-source archive manager for Windows, macOS and Linux, with a window and a command line.</span></p>
+  <a class="main" href="#download"><span data-l="id">Unduh ZinRustin</span><span data-l="en">Download ZinRustin</span></a>
+  <img class="shot" src="main.png" width="1040" height="680" alt="Jendela ZinRustin menampilkan isi arsip RAR / The ZinRustin window showing a RAR archive">
+
+  <section id="download">
+    <h2><span data-l="id">Unduh</span><span data-l="en">Download</span> <span id="version"></span></h2>
+    <div class="scroll"><table>
+      <tr><th>Windows 10/11</th><td><a data-file="windows-x86_64.zip" href="https://github.com/ptkrisnaanggara/ZinRustin/releases/latest">64-bit (.zip)</a></td></tr>
+      <tr><th>macOS 11+</th><td><a data-file="macos-universal.dmg" href="https://github.com/ptkrisnaanggara/ZinRustin/releases/latest">Apple silicon + Intel (.dmg)</a></td></tr>
+      <tr><th>Linux</th><td><a data-file="linux-x86_64.tar.gz" href="https://github.com/ptkrisnaanggara/ZinRustin/releases/latest">x86_64 (.tar.gz)</a><br><a data-file="linux-aarch64.tar.gz" href="https://github.com/ptkrisnaanggara/ZinRustin/releases/latest">arm64 (.tar.gz)</a></td></tr>
+    </table></div>
+    <p><span data-l="id">Program belum ditandatangani, jadi Windows dan macOS memberi peringatan saat pertama kali dibuka. Di Windows, pilih <em>More info</em>, lalu <em>Run anyway</em>. Di macOS, jalankan sekali:</span><span data-l="en">The program is not signed, so Windows and macOS warn at the first start. On Windows, choose <em>More info</em>, then <em>Run anyway</em>. On macOS, run once:</span></p>
+    <pre><code>xattr -dr com.apple.quarantine /Applications/ZinRustin.app</code></pre>
+    <p><a href="https://github.com/ptkrisnaanggara/ZinRustin/releases"><span data-l="id">Semua versi dan checksum</span><span data-l="en">All versions and checksums</span></a></p>
+  </section>
+
+  <section>
+    <h2><span data-l="id">Yang bisa dilakukan</span><span data-l="en">What it does</span></h2>
+    <div class="scroll"><table>
+      <tr><th><span data-l="id">Membuat</span><span data-l="en">Creates</span></th><td>RAR 5, ZIP, 7z, TAR (gz, bz2, xz, zst, lz, lz4)</td></tr>
+      <tr><th><span data-l="id">Membuka</span><span data-l="en">Opens</span></th><td><span data-l="id">Semua di atas, ditambah RAR lama, ISO, CAB, ARJ, LZH, ACE, dan lainnya</span><span data-l="en">All of those, plus older RAR, ISO, CAB, ARJ, LZH, ACE and more</span></td></tr>
+      <tr><th><span data-l="id">Mengamankan</span><span data-l="en">Protects</span></th><td><span data-l="id">Enkripsi AES-256, termasuk nama file di RAR dan 7z</span><span data-l="en">AES-256 encryption, file names included in RAR and 7z</span></td></tr>
+      <tr><th><span data-l="id">Memperbaiki</span><span data-l="en">Repairs</span></th><td><span data-l="id">Data pemulihan, volume pemulihan, dan perbaikan arsip rusak</span><span data-l="en">Recovery records, recovery volumes and repair of damaged archives</span></td></tr>
+      <tr><th><span data-l="id">Membagi</span><span data-l="en">Splits</span></th><td><span data-l="id">Arsip multi-volume dan arsip yang mengekstrak dirinya sendiri</span><span data-l="en">Multi-volume and self-extracting archives</span></td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <h2><span data-l="id">Baris perintah seperti <code>rar</code></span><span data-l="en">A command line like <code>rar</code></span></h2>
+    <pre><code>zin a -m5 -s -rr5 -psecret backup.rar Documents/
+zin a -v100m video.7z film.mkv
+zin x backup.rar out/
+zin t backup.rar</code></pre>
+  </section>
+
+  <section>
+    <h2><span data-l="id">Yang perlu diketahui</span><span data-l="en">Good to know</span></h2>
+    <ul>
+      <li><span data-l="id">RAR dibuat dengan pustaka terbuka <code>rars</code>, bukan kode RARLAB. Ukuran dan kecepatannya bisa berbeda dari WinRAR.</span><span data-l="en">RAR support uses the open-source library <code>rars</code>, not RARLAB code. Size and speed can differ from WinRAR.</span></li>
+      <li><span data-l="id">LZH, ACE, ARC, dan ZOO belum diuji dengan arsip dari program aslinya.</span><span data-l="en">LZH, ACE, ARC and ZOO are untested with archives from the original programs.</span></li>
+      <li><span data-l="id">File bisa diseret ke jendela, tetapi belum bisa diseret keluar.</span><span data-l="en">Files can be dragged into the window, but not out of it yet.</span></li>
+    </ul>
+  </section>
+</main>
+<footer class="wrap">
+  <span data-l="id">Lisensi MIT. Proyek independen, tidak terkait dengan win.rar GmbH. WinRAR dan RAR adalah merek dagang pemiliknya.</span><span data-l="en">MIT licence. An independent project, not affiliated with win.rar GmbH. WinRAR and RAR are trademarks of their owners.</span>
+</footer>
+<script>
+const root = document.documentElement;
+let saved = null;
+try { saved = localStorage.getItem('lang'); } catch {}
+root.lang = saved || (/^(id|in)\b/i.test(navigator.language) ? 'id' : 'en');
+document.getElementById('lang').onclick = () => {
+  root.lang = root.lang === 'id' ? 'en' : 'id';
+  try { localStorage.setItem('lang', root.lang); } catch {}
+};
+// Point straight at the newest files; without this the links open the release page.
+fetch('https://api.github.com/repos/ptkrisnaanggara/ZinRustin/releases/latest')
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(release => {
+    document.getElementById('version').textContent = release.tag_name.replace(/^v/, '');
+    for (const a of document.querySelectorAll('[data-file]')) {
+      const file = release.assets.find(f => f.name.endsWith(a.dataset.file));
+      if (file) a.href = file.browser_download_url;
+    }
+  }).catch(() => {});
+</script>
+</body>
+</html>
