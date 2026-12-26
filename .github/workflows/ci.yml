@@ -35,3 +35,7 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
         if: ${{ !cancelled() }}
+      - name: Finder services
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        timeout-minutes: 10
+        run: packaging/macos/test-services.sh

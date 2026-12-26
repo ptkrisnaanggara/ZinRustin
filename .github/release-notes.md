@@ -20,6 +20,10 @@ notarized by Apple, so the first start is refused: choose *Done*, then *System
 Settings → Privacy & Security → Open Anyway*, or run once
 `xattr -dr com.apple.quarantine /Applications/ZinRustin.app`
 
+The Finder's context menu has ZinRustin under *Services*. If it is missing, use
+*Options → Settings → Integration → Install*, or turn it on in *System Settings
+→ Keyboard → Keyboard Shortcuts → Services*.
+
 **Windows.** Unzip and run `ZinRustin.exe`. The program is not code-signed, so
 SmartScreen may warn: choose *More info*, then *Run anyway*. *Options →
 Settings → Integration* adds the Explorer menu.

@@ -2387,11 +2387,11 @@ impl eframe::App for App {
         self.check_edited();
         #[cfg(target_os = "macos")]
         {
-            let paths = mac::opened(&egui);
+            let (action, paths) = mac::opened(&egui);
             if !paths.is_empty() {
                 self.launch(Launch {
+                    action: action.into(),
                     paths,
-                    ..Launch::default()
                 });
             }
         }
@@ -2609,7 +2609,7 @@ pub fn run() -> eframe::Result {
     };
     let app: eframe::AppCreator<'_> = Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx, launch))));
     #[cfg(target_os = "macos")]
-    return mac::run(options, app);
+    return mac::run(options, app, !small);
     #[cfg(not(target_os = "macos"))]
     eframe::run_native("zinrustin", options, app)
 }

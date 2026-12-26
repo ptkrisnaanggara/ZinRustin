@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>id</string>
+  </array>
   <key>CFBundleName</key>
   <string>ZinRustin</string>
   <key>CFBundleDisplayName</key>
@@ -79,6 +86,181 @@
         <string>zrr</string>
         <string>001</string>
       </array>
+    </dict>
+  </array>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>ZinRustin: Extract files...</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>runAction</string>
+      <key>NSUserData</key>
+      <string>--extract-to</string>
+      <key>NSPortName</key>
+      <string>zinrustin</string>
+      <key>NSRequiredContext</key>
+      <dict/>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.archive</string>
+        <string>public.disk-image</string>
+        <string>io.github.ptkrisnaanggara.zinrustin.archive</string>
+      </array>
+    </dict>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>ZinRustin: Extract here</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>runAction</string>
+      <key>NSUserData</key>
+      <string>--extract-here</string>
+      <key>NSPortName</key>
+      <string>zinrustin</string>
+      <key>NSRequiredContext</key>
+      <dict/>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.archive</string>
+        <string>public.disk-image</string>
+        <string>io.github.ptkrisnaanggara.zinrustin.archive</string>
+      </array>
+    </dict>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>ZinRustin: Extract to a new folder</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>runAction</string>
+      <key>NSUserData</key>
+      <string>--extract-folder</string>
+      <key>NSPortName</key>
+      <string>zinrustin</string>
+      <key>NSRequiredContext</key>
+      <dict/>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.archive</string>
+        <string>public.disk-image</string>
+        <string>io.github.ptkrisnaanggara.zinrustin.archive</string>
+      </array>
+    </dict>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>ZinRustin: Test archive</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>runAction</string>
+      <key>NSUserData</key>
+      <string>--test</string>
+      <key>NSPortName</key>
+      <string>zinrustin</string>
+      <key>NSRequiredContext</key>
+      <dict/>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.archive</string>
+        <string>public.disk-image</string>
+        <string>io.github.ptkrisnaanggara.zinrustin.archive</string>
+      </array>
+    </dict>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>ZinRustin: Add to archive...</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>runAction</string>
+      <key>NSUserData</key>
+      <string>--add</string>
+      <key>NSPortName</key>
+      <string>zinrustin</string>
+      <key>NSRequiredContext</key>
+      <dict/>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.item</string>
+      </array>
+    </dict>
+    <dict>
+      <key>NSMenuItem</key>
+      <dict>
+        <key>default</key>
+        <string>ZinRustin: Compress now</string>
+      </dict>
+      <key>NSMessage</key>
+      <string>runAction</string>
+      <key>NSUserData</key>
+      <string>--add-quick</string>
+      <key>NSPortName</key>
+      <string>zinrustin</string>
+      <key>NSRequiredContext</key>
+      <dict/>
+      <key>NSSendFileTypes</key>
+      <array>
+        <string>public.item</string>
+      </array>
+    </dict>
+  </array>
+  <!-- Archives that macOS may not know, so that the services show for them. -->
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>io.github.ptkrisnaanggara.zinrustin.archive</string>
+      <key>UTTypeDescription</key>
+      <string>Archive</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.data</string>
+        <string>public.archive</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>rar</string>
+          <string>7z</string>
+          <string>xz</string>
+          <string>txz</string>
+          <string>zst</string>
+          <string>tzst</string>
+          <string>lz</string>
+          <string>tlz</string>
+          <string>lzma</string>
+          <string>lz4</string>
+          <string>br</string>
+          <string>taz</string>
+          <string>cab</string>
+          <string>arj</string>
+          <string>lzh</string>
+          <string>lha</string>
+          <string>ace</string>
+          <string>arc</string>
+          <string>zoo</string>
+          <string>uue</string>
+          <string>uu</string>
+          <string>zipx</string>
+          <string>cbr</string>
+          <string>cbz</string>
+          <string>cb7</string>
+          <string>cbt</string>
+          <string>rev</string>
+          <string>zrr</string>
+          <string>001</string>
+        </array>
+      </dict>
     </dict>
   </array>
 </dict>
