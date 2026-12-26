@@ -5,8 +5,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 cargo build --locked
 work=$(mktemp -d)
-app="$work/ZinRustin.app"
-trap 'pkill -f "$app/Contents/MacOS/zinrustin" || true; rm -rf "$work"' EXIT
+# Not in the temporary folder: macOS may leave out services from there.
+app="$HOME/Applications/ZinRustin Test.app"
+if [ -e "$app" ]; then echo "$app is in the way" >&2; exit 1; fi
+trap 'pkill -f "$app/Contents/MacOS/zinrustin" || true; rm -rf "$work" "$app"' EXIT
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/debug/zinrustin "$app/Contents/MacOS/"
 sed 's/@VERSION@/0.0.0/g' packaging/macos/Info.plist > "$app/Contents/Info.plist"
@@ -19,37 +21,61 @@ import AppKit
 let board = NSPasteboard.withUniqueName()
 board.clearContents()
 board.writeObjects([URL(fileURLWithPath: CommandLine.arguments[2]) as NSURL])
-exit(NSPerformService(CommandLine.arguments[1], board) ? 0 : 1)
+let done = NSPerformService(CommandLine.arguments[1], board)
+print("NSPerformService:", done)
+exit(done ? 0 : 1)
 SWIFT
 swiftc -o "$work/call" "$work/call.swift"
 
 "$app/Contents/MacOS/zinrustin" --install
 
-# Prepares an archive in a folder of its own, calls the service, and waits.
-check() {
+running() { pgrep -f "$app/Contents/MacOS/zinrustin" >/dev/null; }
+
+fail() {
+  echo "failed: $1" >&2
+  echo "--- processes"; pgrep -fl zinrustin || true
+  echo "--- services"; /System/Library/CoreServices/pbs -dump 2>&1 | grep -i -B12 -A25 zinrustin | head -150 || true
+  echo "--- files"; ls -lR "$work" | head -40
+  echo "--- log"
+  log show --last 3m --style compact --predicate \
+    'process == "zinrustin" OR process == "pbs" OR process == "call"' 2>&1 | tail -120 || true
+  exit 1
+}
+
+# Prepares an archive in a folder of its own.
+prepare() {
   mkdir "$work/$1"
   echo "$1" > "$work/$1/file.txt"
   (cd "$work/$1" && zip -q test.zip file.txt && rm file.txt)
-  for _ in 1 2 3 4 5; do
-    "$work/call" "ZinRustin: Extract here" "$work/$1/test.zip" && break
-    sleep 2 # The list of services is updated in the background.
-  done
-  for _ in $(seq 30); do
+}
+extracted() {
+  for _ in $(seq 20); do
     if [ "$(cat "$work/$1/file.txt" 2>/dev/null)" = "$1" ]; then
       echo "ok: $1"
       return
     fi
     sleep 1
   done
-  echo "failed: $1" >&2
-  exit 1
+  fail "$1"
 }
-running() { pgrep -f "$app/Contents/MacOS/zinrustin" >/dev/null; }
+check() {
+  prepare "$1"
+  for _ in 1 2 3 4 5; do
+    "$work/call" "ZinRustin: Extract here" "$work/$1/test.zip" && break
+    sleep 2 # The list of services is updated in the background.
+  done
+  extracted "$1"
+}
+
+# Without the services first, to tell their faults from the window's.
+prepare direct
+"$app/Contents/MacOS/zinrustin" --extract-here "$work/direct/test.zip" &
+extracted direct
 
 check closed
 for _ in $(seq 15); do running || break; sleep 1; done
-if running; then echo "failed: the program stayed open" >&2; exit 1; fi
+if running; then fail "the program stayed open"; fi
 open "$app"
 sleep 5
 check open
-running || { echo "failed: the open window was closed" >&2; exit 1; }
+running || fail "the open window was closed"
