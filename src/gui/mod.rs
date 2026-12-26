@@ -2609,7 +2609,7 @@ pub fn run() -> eframe::Result {
     };
     let app: eframe::AppCreator<'_> = Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx, launch))));
     #[cfg(target_os = "macos")]
-    return mac::run(options, app, !small);
+    return mac::run(options, app, small);
     #[cfg(not(target_os = "macos"))]
     eframe::run_native("zinrustin", options, app)
 }

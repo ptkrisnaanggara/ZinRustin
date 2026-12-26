@@ -8,7 +8,8 @@ work=$(mktemp -d)
 # Not in the temporary folder: macOS may leave out services from there.
 app="$HOME/Applications/ZinRustin Test.app"
 if [ -e "$app" ]; then echo "$app is in the way" >&2; exit 1; fi
-trap 'pkill -f "$app/Contents/MacOS/zinrustin" || true; rm -rf "$work" "$app"' EXIT
+trap 'pkill -f "$app/Contents/MacOS/zinrustin" || true
+  launchctl unsetenv ZINRUSTIN_CONFIG; rm -rf "$work" "$app"' EXIT
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/debug/zinrustin "$app/Contents/MacOS/"
 sed 's/@VERSION@/0.0.0/g' packaging/macos/Info.plist > "$app/Contents/Info.plist"
@@ -27,9 +28,17 @@ exit(done ? 0 : 1)
 SWIFT
 swiftc -o "$work/call" "$work/call.swift"
 
+# For the programs that macOS starts, too.
+export ZINRUSTIN_CONFIG="$work/config"
+launchctl setenv ZINRUSTIN_CONFIG "$ZINRUSTIN_CONFIG"
 "$app/Contents/MacOS/zinrustin" --install
 
 running() { pgrep -f "$app/Contents/MacOS/zinrustin" >/dev/null; }
+
+closed() {
+  for _ in $(seq 15); do running || return 0; sleep 1; done
+  return 1
+}
 
 fail() {
   echo "failed: $1" >&2
@@ -69,13 +78,25 @@ check() {
 
 # Without the services first, to tell their faults from the window's.
 prepare direct
-"$app/Contents/MacOS/zinrustin" --extract-here "$work/direct/test.zip" &
+"$app/Contents/MacOS/zinrustin" --extract-here "$work/direct/test.zip" 2>&1 | head -40 &
 extracted direct
+closed || fail "the program stayed open"
 
 check closed
-for _ in $(seq 15); do running || break; sleep 1; done
-if running; then fail "the program stayed open"; fi
-open "$app"
+closed || fail "the program stayed open"
+
+# Another service while a window is busy with the last one.
+"$app/Contents/MacOS/zinrustin" --add "$work/closed/file.txt" &
+sleep 4
+check busy
+pkill -f "$app/Contents/MacOS/zinrustin"
+closed || fail "the program stayed open"
+
+# An archive opened from the Finder; its folder is then remembered.
+prepare opened
+open -a "$app" "$work/opened/test.zip"
 sleep 5
+grep -rqs "$work/opened" "$ZINRUSTIN_CONFIG" || fail "opening a file"
+echo "ok: opened"
 check open
 running || fail "the open window was closed"
