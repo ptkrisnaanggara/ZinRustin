@@ -9,25 +9,25 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{define_class, msg_send, sel, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSApplication, NSApplicationDidFinishLaunchingNotification,
-    NSApplicationLaunchIsDefaultLaunchKey, NSPasteboard, NSPasteboardTypeFileURL,
+    NSApplication, NSApplicationDidFinishLaunchingNotification, NSPasteboard,
+    NSPasteboardTypeFileURL,
 };
 use objc2_foundation::{
-    NSArray, NSNotification, NSNotificationCenter, NSNumber, NSObject, NSObjectProtocol, NSString,
-    NSURL,
+    NSArray, NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSString, NSURL,
 };
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 /// The command line switch, empty for just opening, and the files.
 type Request = (&'static str, Vec<PathBuf>);
 
 static OPENED: Mutex<Request> = Mutex::new(("", Vec::new()));
-/// macOS started the program to open a file or run a service.
-static FOR_REQUEST: AtomicBool = AtomicBool::new(false);
-/// The first such request has arrived.
+/// When the program was ready for requests.
+static LAUNCHED: OnceLock<Instant> = OnceLock::new();
+/// The first request, for a file or a service, has arrived.
 static REQUESTED: AtomicBool = AtomicBool::new(false);
 static WINDOW: Mutex<Option<egui::Context>> = Mutex::new(None);
 
@@ -43,15 +43,8 @@ define_class!(
     impl Services {
         /// Observes `NSApplicationDidFinishLaunchingNotification`.
         #[unsafe(method(launched:))]
-        fn launched(&self, note: &NSNotification) {
-            // SAFETY: a constant of AppKit.
-            let key: &AnyObject = unsafe { NSApplicationLaunchIsDefaultLaunchKey };
-            let usual = note
-                .userInfo()
-                .and_then(|info| info.objectForKey(key))
-                .and_then(|value| value.downcast::<NSNumber>().ok())
-                .is_none_or(|value| value.boolValue());
-            FOR_REQUEST.store(!usual, Ordering::Relaxed);
+        fn launched(&self, _note: &NSNotification) {
+            LAUNCHED.get_or_init(Instant::now);
         }
 
         /// A service was chosen; `NSUserData` in Info.plist holds its switch.
@@ -127,11 +120,15 @@ fn files(board: &NSPasteboard) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Runs a service in this window if it was started for that. A window in use
+/// Runs a service in this window if it was started for that. macOS does not
+/// tell, but then the request comes right after the start. A window in use
 /// is left alone: the service gets a process of its own, as on other systems.
 fn serve(action: &'static str, paths: Vec<PathBuf>) {
     let first = !REQUESTED.swap(true, Ordering::Relaxed);
-    if first && FOR_REQUEST.load(Ordering::Relaxed) {
+    let fresh = LAUNCHED
+        .get()
+        .is_none_or(|at| at.elapsed() < Duration::from_secs(3));
+    if first && fresh {
         *OPENED.lock().unwrap() = (action, paths);
         repaint();
         return;
