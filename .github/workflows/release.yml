@@ -1,0 +1,222 @@
+# Builds ZinRustin for Linux, macOS and Windows when a version tag (v1.2.3)
+# is pushed, and publishes the packages as a GitHub release. Releases are only
+# made from commits on main. To test the packaging without a release, run this
+# workflow by hand from the Actions tab on main: the packages are kept as
+# workflow artifacts. To build again for an existing tag, pick the tag under
+# "Use workflow from".
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-main:
+    name: Tag is on main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refuse tags that are not on main
+        if: github.ref_type == 'tag'
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Merge into main first, then tag main."
+            exit 1
+          fi
+      - name: Only main and version tags
+        if: github.ref_type != 'tag' && github.ref_name != 'main'
+        run: |
+          echo "::error::Run this on main or on a version tag (v1.2.3)."
+          exit 1
+      - name: Tag matches Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Cargo.toml says $version but the tag is $GITHUB_REF_NAME."
+            exit 1
+          fi
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: check-main
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+          - name: Linux arm64
+            os: ubuntu-22.04-arm
+            targets: aarch64-unknown-linux-gnu
+          - name: macOS universal
+            os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - name: Windows x86_64
+            os: windows-2022
+            targets: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          target: ${{ matrix.targets }}
+          rustflags: ""
+          cache-key: release
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libgl1-mesa-dev pkg-config
+
+      - name: Version
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build and package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          target=${{ matrix.targets }}
+          arch=${target%%-*}
+          cargo build --release --locked --target "$target"
+          dir="ZinRustin-$VERSION-linux-$arch"
+          mkdir -p "dist/$dir"
+          cp "target/$target/release/zinrustin" "target/$target/release/zin" "dist/$dir/"
+          cp packaging/linux/zinrustin.desktop packaging/linux/install.sh README.md LICENSE THIRD_PARTY_NOTICES.md "dist/$dir/"
+          cp assets/icon-256.png "dist/$dir/zinrustin-256.png"
+          cp assets/icon-512.png "dist/$dir/zinrustin-512.png"
+          tar -C dist -czf "dist/$dir.tar.gz" "$dir"
+          rm -rf "dist/$dir"
+
+      - name: Build and package (macOS)
+        if: runner.os == 'macOS'
+        env:
+          # Optional. With these secrets set, the app is signed with a
+          # Developer ID and notarized by Apple, so it opens without a
+          # Gatekeeper warning. Without them it is only ad-hoc signed.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          export MACOSX_DEPLOYMENT_TARGET=11.0
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          app=dist/ZinRustin.app
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          for bin in zinrustin zin; do
+            lipo -create -output "$app/Contents/MacOS/$bin" \
+              target/aarch64-apple-darwin/release/$bin \
+              target/x86_64-apple-darwin/release/$bin
+          done
+          sed "s/@VERSION@/$VERSION/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+          iconset=$(mktemp -d)/AppIcon.iconset
+          mkdir -p "$iconset"
+          for size in 16 32 128 256 512; do
+            sips -z $size $size assets/icon-1024.png --out "$iconset/icon_${size}x${size}.png" >/dev/null
+            double=$((size * 2))
+            sips -z $double $double assets/icon-1024.png --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
+          dmg="dist/ZinRustin-$VERSION-macos-universal.dmg"
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            # Developer ID signature with the hardened runtime, as notarization requires.
+            keychain="$RUNNER_TEMP/signing.keychain-db"
+            keychain_password=$(openssl rand -hex 16)
+            echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            security create-keychain -p "$keychain_password" "$keychain"
+            security set-keychain-settings -lut 3600 "$keychain"
+            security unlock-keychain -p "$keychain_password" "$keychain"
+            security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+              -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+            security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+            identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -1)
+            if [ -z "$identity" ]; then
+              echo "::error::APPLE_CERTIFICATE holds no Developer ID Application certificate."
+              exit 1
+            fi
+            codesign --force --options runtime --timestamp \
+              --sign "$identity" "$app/Contents/MacOS/zin" "$app"
+          else
+            echo "::warning::No Apple signing secrets: the macOS app is only ad-hoc signed and Gatekeeper will warn."
+            # Ad-hoc signature: required to run on Apple silicon.
+            codesign --force --deep --sign - "$app"
+          fi
+          staging=$(mktemp -d)
+          cp -R "$app" "$staging/"
+          cp LICENSE THIRD_PARTY_NOTICES.md "$staging/"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create -volname ZinRustin -srcfolder "$staging" -ov -format UDZO "$dmg"
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            codesign --force --timestamp --sign "$identity" "$dmg"
+            # Notarizing the disk image also registers the app inside it.
+            xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_PASSWORD" --wait --timeout 30m
+            xcrun stapler staple "$dmg"
+            xcrun stapler staple "$app"
+            spctl --assess --type execute --verbose "$app"
+          fi
+          ditto -c -k --keepParent "$app" "dist/ZinRustin-$VERSION-macos-universal.zip"
+          rm -rf "$app"
+
+      - name: Build and package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release --locked --target x86_64-pc-windows-msvc
+          $dir = "ZinRustin-$env:VERSION-windows-x86_64"
+          New-Item -ItemType Directory -Force "dist/$dir" | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/zinrustin.exe "dist/$dir/ZinRustin.exe"
+          Copy-Item target/x86_64-pc-windows-msvc/release/zin.exe "dist/$dir/zin.exe"
+          Copy-Item README.md, LICENSE,, THIRD_PARTY_NOTICES.md, "dist/$dir/"
+          Compress-Archive -Path "dist/$dir/*" -DestinationPath "dist/$dir.zip"
+          Remove-Item -Recurse "dist/$dir"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: ZinRustin ${{ github.ref_name }}
+          body_path: .github/release-notes.md
+          files: dist/*
+          fail_on_unmatched_files: true

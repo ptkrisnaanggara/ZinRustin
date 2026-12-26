@@ -1,0 +1,83 @@
+[package]
+name = "zinrustin"
+version = "0.1.0"
+edition = "2021"
+description = "A full-featured archive manager for Linux, Windows and macOS: RAR, ZIP, 7z, TAR and more"
+authors = ["Krisna Anggara"]
+license = "MIT"
+repository = "https://github.com/ptkrisnaanggara/ZinRustin"
+readme = "README.md"
+default-run = "zinrustin"
+
+[lib]
+name = "zinrustin"
+path = "src/lib.rs"
+
+# The window.
+[[bin]]
+name = "zinrustin"
+path = "src/main.rs"
+
+# The command line, and the console self-extracting module.
+[[bin]]
+name = "zin"
+path = "src/bin/zin.rs"
+
+[dependencies]
+# Formats
+zip = { version = "9.10", default-features = false, features = ["aes-crypto", "bzip2", "deflate", "deflate64", "lzma", "ppmd", "zstd", "xz", "legacy-zip", "unreserved"] }
+sevenz-rust2 = { version = "0.24", features = ["brotli", "deflate", "lz4", "zstd"] }
+rars = "0.12"
+unarc-rs = "0.8"
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+bzip2 = "0.6"
+lzma-rust2 = "0.24"
+zstd = { version = "0.14", features = ["zstdmt"] }
+lz4_flex = "1"
+brotli = "9"
+crc32fast = "1"
+# System
+chrono = "0.4"
+directories = "6"
+encoding_rs = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sys-locale = "0.3"
+trash = "5"
+walkdir = "2"
+# Window
+eframe = "0.38"
+egui_extras = "0.38"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+# Files opened from the Finder.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
+winit = { version = "0.30.13", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[lints.clippy]
+# Sizes are checked just before, and the plain form reads better.
+chunks_exact_to_as_chunks = "allow"
+precedence = "allow"
