@@ -1,0 +1,30 @@
+ZinRustin is an archive manager in the spirit of WinRAR, written in Rust, for
+Linux, Windows and macOS. It creates and opens RAR, ZIP, 7z, TAR and more, in
+Indonesian and English, with a window (`zinrustin`) and a command line (`zin`).
+
+## Downloads
+
+| System | File |
+|---|---|
+| macOS 11 or later (Apple silicon and Intel) | `ZinRustin-…-macos-universal.dmg` (or `.zip`) |
+| Windows 10 or 11 (64-bit) | `ZinRustin-…-windows-x86_64.zip` |
+| Linux x86_64 | `ZinRustin-…-linux-x86_64.tar.gz` |
+| Linux arm64 | `ZinRustin-…-linux-aarch64.tar.gz` |
+
+`SHA256SUMS.txt` holds the checksum of every file.
+
+## Installing
+
+**macOS.** Open the `.dmg` and drag ZinRustin to Applications. The build is not
+notarized by Apple, so the first start is refused: choose *Done*, then *System
+Settings → Privacy & Security → Open Anyway*, or run once
+`xattr -dr com.apple.quarantine /Applications/ZinRustin.app`
+
+**Windows.** Unzip and run `ZinRustin.exe`. The program is not code-signed, so
+SmartScreen may warn: choose *More info*, then *Run anyway*. *Options →
+Settings → Integration* adds the Explorer menu.
+
+**Linux.** Unpack and run `./zinrustin`, or `./install.sh` to put it in
+`~/.local/bin` with a menu entry and icon.
+
+Not affiliated with win.rar GmbH or WinRAR. See the README for what differs.
