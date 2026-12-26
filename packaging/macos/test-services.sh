@@ -92,6 +92,15 @@ check busy
 pkill -f "$app/Contents/MacOS/zinrustin"
 closed || fail "the program stayed open"
 
+# A window that the user opened, not touched yet.
+open "$app"
+sleep 6
+check idle
+sleep 2
+running || fail "the idle window was closed"
+pkill -f "$app/Contents/MacOS/zinrustin"
+closed || fail "the program stayed open"
+
 # An archive opened from the Finder; its folder is then remembered.
 prepare opened
 open -a "$app" "$work/opened/test.zip"
