@@ -132,6 +132,7 @@ jobs:
               target/x86_64-apple-darwin/release/$bin
           done
           sed "s/@VERSION@/$VERSION/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+          cp -R packaging/macos/*.lproj "$app/Contents/Resources/"
           iconset=$(mktemp -d)/AppIcon.iconset
           mkdir -p "$iconset"
           for size in 16 32 128 256 512; do

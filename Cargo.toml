@@ -54,11 +54,11 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "w
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 
-# Files opened from the Finder.
+# Files opened from the Finder, and its context menu.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSPasteboard", "NSPasteboardItem", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSNotification", "NSString", "NSURL", "NSValue"] }
 winit = { version = "0.30.13", default-features = false }
 
 [dev-dependencies]

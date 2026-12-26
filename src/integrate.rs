@@ -35,6 +35,13 @@ fn file_actions() -> [(&'static str, &'static str); 2] {
     ]
 }
 
+/// The switch of a menu entry, if there is one by that name.
+#[cfg(any(target_os = "macos", test))]
+pub fn switch(name: &str) -> Option<&'static str> {
+    let mut all = archive_actions().into_iter().chain(file_actions());
+    all.find(|(switch, _)| *switch == name).map(|(s, _)| s)
+}
+
 #[cfg(all(unix, not(target_os = "macos")))]
 mod imp {
     use super::*;
@@ -293,7 +300,7 @@ mod imp {
     use super::*;
 
     /// Tells Launch Services about the bundle, whose Info.plist names the
-    /// file types.
+    /// file types and the services in the Finder's context menu.
     pub fn install(_default: bool) -> Result<()> {
         let exe = program()?;
         let bundle = exe
@@ -309,6 +316,7 @@ mod imp {
 LaunchServices.framework/Support/lsregister";
         let status = Command::new(tool).arg("-f").arg(bundle).status()?;
         if status.success() {
+            objc2_app_kit::NSUpdateDynamicServices();
             Ok(())
         } else {
             Err(Error::msg("lsregister"))
@@ -316,12 +324,11 @@ LaunchServices.framework/Support/lsregister";
     }
     pub fn remove() -> Result<()> {
         Err(Error::msg(tr(
-            "Di macOS, hapus ZinRustin.app untuk melepas jenis filenya",
-            "On macOS, removing ZinRustin.app releases its file types",
+            "Di macOS, hapus ZinRustin.app untuk melepas menu dan jenis filenya",
+            "On macOS, removing ZinRustin.app removes its menu and file types",
         )))
     }
     pub fn installed() -> bool {
-        let _ = (archive_actions(), file_actions());
         false
     }
 }
@@ -374,5 +381,49 @@ pub fn power(action: Power) -> Result<()> {
         Ok(())
     } else {
         Err(Error::msg(format!("{program}: {status}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Finder's menu is written down in the bundle, not made here.
+    #[test]
+    fn finder_services_match_the_actions() {
+        let plist = include_str!("../packaging/macos/Info.plist");
+        let id = include_str!("../packaging/macos/id.lproj/ServicesMenu.strings");
+        let en = include_str!("../packaging/macos/en.lproj/ServicesMenu.strings");
+        let after = |text: &str, key: &str| -> Vec<String> {
+            text.split(&format!("<key>{key}</key>"))
+                .skip(1)
+                .filter_map(|t| {
+                    Some(
+                        t.split_once("<string>")?
+                            .1
+                            .split_once("</string>")?
+                            .0
+                            .into(),
+                    )
+                })
+                .collect()
+        };
+        let switches = after(plist, "NSUserData");
+        let expected: Vec<&str> = (archive_actions().iter())
+            .chain(&file_actions())
+            .map(|a| a.0)
+            .collect();
+        assert_eq!(switches, expected);
+        assert!(switches.iter().all(|s| switch(s).is_some()));
+        assert_eq!(switch("--uninstall"), None);
+        let titles = after(plist, "NSMenuItem");
+        assert_eq!(titles.len(), expected.len());
+        for title in titles {
+            assert!(
+                en.contains(&format!("\"{title}\" = \"{title}\";")),
+                "{title}"
+            );
+            assert!(id.contains(&format!("\"{title}\" = ")), "{title}");
+        }
     }
 }

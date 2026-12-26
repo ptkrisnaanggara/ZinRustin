@@ -39,7 +39,7 @@ macOS Gatekeeper akan memberi peringatan saat pertama kali dibuka. Di macOS:
 | SFX | arsip yang mengekstrak dirinya sendiri, jendela atau terminal, dengan skrip dan lisensi |
 | Alat | wizard, cari (di dalam arsip juga), konversi, laporan, benchmark, penampil teks/heksadesimal |
 | Ekstraksi | mode timpa dan pembaruan, waktu, izin, tautan, subfolder per arsip, Mark of the Web |
-| Integrasi | menu klik kanan dan "Buka dengan" di Explorer dan pengelola file Linux, seret file ke jendela |
+| Integrasi | menu klik kanan dan "Buka dengan" di Explorer, Finder, dan pengelola file Linux, seret file ke jendela |
 
 Ekstraksi menolak nama file dan tautan yang menunjuk ke luar folder tujuan.
 
@@ -65,7 +65,8 @@ zin --help
 - Metode LZMA di dalam ZIP ditulis sebagai XZ (metode 95).
 - File bisa diseret *ke* jendela, tetapi belum bisa diseret *keluar*; gunakan
   salin dan tempel atau Ekstrak.
-- Tidak ada menu klik kanan Finder di macOS; gunakan *Open With*.
+- Di macOS, menu klik kanan Finder muncul di bawah *Services* (*Layanan*), bukan
+  sebagai submenu ZinRustin.
 - LZH, ACE, ARC, dan ZOO dibaca lewat
   [unarc-rs](https://crates.io/crates/unarc-rs) dan belum diuji dengan arsip
   asli dari program aslinya.
@@ -90,7 +91,7 @@ support uses the open-source crate `rars`, not RARLAB code. Known differences
 from WinRAR: multi-volume RAR archives carry no comment, symbolic links or lock;
 LZH, ACE, ARC
 and ZOO support is untested with original archives; files cannot be dragged out
-of the window; there is no Finder context menu.
+of the window; in the Finder, the context menu entries are under *Services*.
 
 ## Lisensi / Licence
 
