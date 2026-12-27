@@ -54,3 +54,37 @@ fn commands_and_exit_codes() {
     assert_eq!(zin(dir, &["t", "missing.rar"]).status.code(), Some(6));
     assert!(!zin(dir, &["nonsense"]).status.success());
 }
+
+#[test]
+fn checksums() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    fs::create_dir(dir.join("d")).unwrap();
+    fs::write(dir.join("d/a b.txt"), "abc").unwrap();
+    fs::write(dir.join("c.txt"), "").unwrap();
+    let out = zin(dir, &["h", "d/a b.txt", "c.txt"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    assert_eq!(text.lines().next(), Some(&*format!("{abc}  d/a b.txt")));
+    assert_eq!((out.status.code(), text.lines().count()), (Some(0), 2));
+
+    fs::write(dir.join("SUMS"), &text).unwrap();
+    let code = |args: &[&str]| zin(dir, args).status.code();
+    assert_eq!(code(&["hc", "SUMS"]), Some(0));
+    assert_eq!(code(&["hc", "d/a b.txt", &abc.to_uppercase()]), Some(0));
+    assert_eq!(code(&["hc", "c.txt", abc]), Some(3));
+    assert_ne!(code(&["hc", "c.txt", "123"]), Some(0));
+    fs::write(dir.join("c.txt"), "changed").unwrap();
+    let out = zin(dir, &["hc", "SUMS"]);
+    assert_eq!(out.status.code(), Some(3));
+    let error = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(error.contains("c.txt: does not match"), "{error}");
+    fs::remove_file(dir.join("c.txt")).unwrap();
+    assert_eq!(code(&["hc", "SUMS"]), Some(3));
+
+    let out = zin(dir, &["h=md5", "d/*.txt", "missing"]);
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(text.starts_with("900150983cd24fb0d6963f7d28e17f72  d"));
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(code(&["h=nonsense", "SUMS"]), Some(7));
+}

@@ -123,6 +123,11 @@ impl<A: 'static> Job<A> {
         self.started.is_some()
     }
 
+    /// How long the work has been going on.
+    pub fn took(&self) -> Duration {
+        self.started.map_or(Duration::ZERO, |s| s.elapsed())
+    }
+
     pub fn start(&mut self) {
         let Some(work) = self.work.take() else {
             return;

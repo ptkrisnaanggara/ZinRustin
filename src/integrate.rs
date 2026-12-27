@@ -260,6 +260,10 @@ mod imp {
         drop(format!(r"{CLASSES}\{ID}"));
         drop(format!(r"{CLASSES}\*\shell\ZinRustin"));
         drop(format!(r"{CLASSES}\Directory\shell\ZinRustin"));
+        drop(format!(
+            r"{CLASSES}\AppUserModelId\{}",
+            crate::notify::APP_ID
+        ));
         for ext in extensions() {
             drop(format!(
                 r"{CLASSES}\SystemFileAssociations\.{ext}\shell\ZinRustin"
