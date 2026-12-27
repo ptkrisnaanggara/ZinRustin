@@ -1,6 +1,6 @@
 [package]
 name = "zinrustin"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 description = "A full-featured archive manager for Linux, Windows and macOS: RAR, ZIP, 7z, TAR and more"
 authors = ["Krisna Anggara"]
@@ -41,18 +41,26 @@ crc32fast = "1"
 chrono = "0.4"
 directories = "6"
 encoding_rs = "0.8"
+md-5 = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.11"
 sys-locale = "0.3"
 trash = "5"
 walkdir = "2"
 # Window
 eframe = "0.38"
 egui_extras = "0.38"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
 
 [target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.9"
 winreg = "0.55"
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+zbus = "5"
 
 # Files opened from the Finder, and its context menu.
 [target.'cfg(target_os = "macos")'.dependencies]

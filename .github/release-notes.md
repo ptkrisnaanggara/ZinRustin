@@ -2,6 +2,19 @@ ZinRustin is an archive manager in the spirit of WinRAR, written in Rust, for
 Linux, Windows and macOS. It creates and opens RAR, ZIP, 7z, TAR and more, in
 Indonesian and English, with a window (`zinrustin`) and a command line (`zin`).
 
+## New in 0.2.0
+
+- **New versions.** Once a day the window asks GitHub whether there is a newer
+  version and says so. It sends nothing about you and installs nothing. Turn it
+  off under *Options → Settings → General*.
+- **Pictures.** The viewer (Alt+V) shows PNG, JPEG, GIF, WebP, BMP and ICO, with
+  zoom, and the arrow keys go through the pictures of an archive or folder.
+- **Checksums.** SHA-256, SHA-512, SHA-1, MD5 and CRC32 under *Tools → File
+  checksums* (Alt+H), with a field to compare. On the command line: `zin h` and
+  `zin hc`.
+- **Notifications** when work of more than 10 seconds ends while another window
+  is in front.
+
 ## Downloads
 
 | System | File |

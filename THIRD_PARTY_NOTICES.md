@@ -16,7 +16,7 @@ The interface fonts come with egui (crate `epaint_default_fonts`: Hack, Ubuntu
 Light, Noto Emoji, emoji-icon-font). The program icon and all toolbar icons are
 original to this project.
 
-## Rust crates (528)
+## Rust crates (534)
 
 - [ab_glyph 0.2.33](https://crates.io/crates/ab_glyph/0.2.33): Apache-2.0
 - [ab_glyph_rasterizer 0.1.10](https://crates.io/crates/ab_glyph_rasterizer/0.1.10): Apache-2.0
@@ -91,6 +91,7 @@ original to this project.
 - [cmov 0.5.4](https://crates.io/crates/cmov/0.5.4): Apache-2.0 OR MIT
 - [codespan-reporting 0.13.1](https://crates.io/crates/codespan-reporting/0.13.1): Apache-2.0
 - [color 0.3.3](https://crates.io/crates/color/0.3.3): Apache-2.0 OR MIT
+- [color_quant 1.1.0](https://crates.io/crates/color_quant/1.1.0): MIT
 - [concurrent-queue 2.5.0](https://crates.io/crates/concurrent-queue/2.5.0): Apache-2.0 OR MIT
 - [const-oid 0.10.3](https://crates.io/crates/const-oid/0.10.3): Apache-2.0 OR MIT
 - [constant_time_eq 0.6.2](https://crates.io/crates/constant_time_eq/0.6.2): CC0-1.0 OR MIT-0 OR Apache-2.0
@@ -172,6 +173,7 @@ original to this project.
 - [futures-util 0.3.34](https://crates.io/crates/futures-util/0.3.34): MIT OR Apache-2.0
 - [gethostname 1.1.0](https://crates.io/crates/gethostname/1.1.0): Apache-2.0
 - [getrandom 0.4.4](https://crates.io/crates/getrandom/0.4.4): MIT OR Apache-2.0
+- [gif 0.14.2](https://crates.io/crates/gif/0.14.2): MIT OR Apache-2.0
 - [gl_generator 0.14.0](https://crates.io/crates/gl_generator/0.14.0): Apache-2.0
 - [glifo 0.5.0](https://crates.io/crates/glifo/0.5.0): Apache-2.0 OR MIT
 - [glow 0.17.0](https://crates.io/crates/glow/0.17.0): MIT OR Apache-2.0 OR Zlib
@@ -203,6 +205,7 @@ original to this project.
 - [idna 1.1.0](https://crates.io/crates/idna/1.1.0): MIT OR Apache-2.0
 - [idna_adapter 1.2.2](https://crates.io/crates/idna_adapter/1.2.2): Apache-2.0 OR MIT
 - [image 0.25.10](https://crates.io/crates/image/0.25.10): MIT OR Apache-2.0
+- [image-webp 0.2.5](https://crates.io/crates/image-webp/0.2.5): MIT OR Apache-2.0
 - [indexmap 2.15.0](https://crates.io/crates/indexmap/2.15.0): Apache-2.0 OR MIT
 - [inout 0.2.6](https://crates.io/crates/inout/0.2.6): MIT OR Apache-2.0
 - [itertools 0.15.0](https://crates.io/crates/itertools/0.15.0): MIT OR Apache-2.0
@@ -226,8 +229,8 @@ original to this project.
 - [libm 0.2.16](https://crates.io/crates/libm/0.2.16): MIT
 - [libredox 0.1.25](https://crates.io/crates/libredox/0.1.25): MIT
 - [linebender_resource_handle 0.1.1](https://crates.io/crates/linebender_resource_handle/0.1.1): Apache-2.0 OR MIT
-- [linux-raw-sys 0.4.15](https://crates.io/crates/linux-raw-sys/0.4.15): Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - [linux-raw-sys 0.12.1](https://crates.io/crates/linux-raw-sys/0.12.1): Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+- [linux-raw-sys 0.4.15](https://crates.io/crates/linux-raw-sys/0.4.15): Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - [litemap 0.8.3](https://crates.io/crates/litemap/0.8.3): Unicode-3.0
 - [litrs 1.1.0](https://crates.io/crates/litrs/1.1.0): MIT OR Apache-2.0
 - [lock_api 0.4.14](https://crates.io/crates/lock_api/0.4.14): MIT OR Apache-2.0
@@ -238,6 +241,7 @@ original to this project.
 - [lzma-rust2 0.24.0](https://crates.io/crates/lzma-rust2/0.24.0): Apache-2.0
 - [lzma-rust2 0.26.1](https://crates.io/crates/lzma-rust2/0.26.1): Apache-2.0
 - [lzxd 0.2.7](https://crates.io/crates/lzxd/0.2.7): MIT OR Apache-2.0
+- [md-5 0.11.0](https://crates.io/crates/md-5/0.11.0): MIT OR Apache-2.0
 - [memchr 2.8.4](https://crates.io/crates/memchr/2.8.4): Unlicense OR MIT
 - [memmap2 0.9.12](https://crates.io/crates/memmap2/0.9.12): MIT OR Apache-2.0
 - [memoffset 0.9.1](https://crates.io/crates/memoffset/0.9.1): MIT
@@ -399,6 +403,7 @@ original to this project.
 - [synstructure 0.14.0](https://crates.io/crates/synstructure/0.14.0): MIT
 - [sys-locale 0.3.2](https://crates.io/crates/sys-locale/0.3.2): MIT OR Apache-2.0
 - [tar 0.4.47](https://crates.io/crates/tar/0.4.47): MIT OR Apache-2.0
+- [tauri-winrt-notification 0.9.0](https://crates.io/crates/tauri-winrt-notification/0.9.0): MIT OR Apache-2.0
 - [tempfile 3.27.0](https://crates.io/crates/tempfile/3.27.0): MIT OR Apache-2.0
 - [termcolor 1.4.1](https://crates.io/crates/termcolor/1.4.1): Unlicense OR MIT
 - [thiserror 1.0.69](https://crates.io/crates/thiserror/1.0.69): MIT OR Apache-2.0
@@ -481,18 +486,19 @@ original to this project.
 - [windows-future 0.3.2](https://crates.io/crates/windows-future/0.3.2): MIT OR Apache-2.0
 - [windows-implement 0.60.2](https://crates.io/crates/windows-implement/0.60.2): MIT OR Apache-2.0
 - [windows-interface 0.59.3](https://crates.io/crates/windows-interface/0.59.3): MIT OR Apache-2.0
-- [windows-link 0.2.1](https://crates.io/crates/windows-link/0.2.1): MIT OR Apache-2.0
 - [windows-link 0.100.0](https://crates.io/crates/windows-link/0.100.0): MIT OR Apache-2.0
 - [windows-link 0.101.0](https://crates.io/crates/windows-link/0.101.0): MIT OR Apache-2.0
+- [windows-link 0.2.1](https://crates.io/crates/windows-link/0.2.1): MIT OR Apache-2.0
 - [windows-numerics 0.3.1](https://crates.io/crates/windows-numerics/0.3.1): MIT OR Apache-2.0
 - [windows-result 0.4.1](https://crates.io/crates/windows-result/0.4.1): MIT OR Apache-2.0
 - [windows-strings 0.5.1](https://crates.io/crates/windows-strings/0.5.1): MIT OR Apache-2.0
+- [windows-sys 0.101.0](https://crates.io/crates/windows-sys/0.101.0): MIT OR Apache-2.0
 - [windows-sys 0.52.0](https://crates.io/crates/windows-sys/0.52.0): MIT OR Apache-2.0
 - [windows-sys 0.59.0](https://crates.io/crates/windows-sys/0.59.0): MIT OR Apache-2.0
 - [windows-sys 0.61.2](https://crates.io/crates/windows-sys/0.61.2): MIT OR Apache-2.0
-- [windows-sys 0.101.0](https://crates.io/crates/windows-sys/0.101.0): MIT OR Apache-2.0
 - [windows-targets 0.52.6](https://crates.io/crates/windows-targets/0.52.6): MIT OR Apache-2.0
 - [windows-threading 0.2.1](https://crates.io/crates/windows-threading/0.2.1): MIT OR Apache-2.0
+- [windows-version 0.1.7](https://crates.io/crates/windows-version/0.1.7): MIT OR Apache-2.0
 - [windows_aarch64_gnullvm 0.52.6](https://crates.io/crates/windows_aarch64_gnullvm/0.52.6): MIT OR Apache-2.0
 - [windows_aarch64_msvc 0.52.6](https://crates.io/crates/windows_aarch64_msvc/0.52.6): MIT OR Apache-2.0
 - [windows_i686_gnu 0.52.6](https://crates.io/crates/windows_i686_gnu/0.52.6): MIT OR Apache-2.0

@@ -8,7 +8,7 @@ use crate::formats::{self, Sink, Want};
 use crate::i18n::{self, tr};
 use crate::model::{Entry, Format, Listing};
 use crate::util::{self, Deletion, NANOS};
-use crate::{bench, find, mask, modify, recovery, repair, report, settings, sfx, virus};
+use crate::{bench, find, hash, mask, modify, recovery, repair, report, settings, sfx, virus};
 use std::collections::HashSet;
 use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
@@ -41,6 +41,8 @@ Perintah
   cv          Konversi: cv arsip tujuan.7z
   rep         Laporan: rep arsip laporan.html
   virus       Pindai arsip dengan antivirus terpasang
+  h[=jenis]   Hitung checksum file: sha256 (bawaan), sha512, sha1, md5, crc32
+  hc          Periksa checksum: hc SHA256SUMS.txt, atau hc file checksum
   bench       Ukur kecepatan
 
 Switch
@@ -102,6 +104,8 @@ Commands
   cv          Convert: cv archive target.7z
   rep         Report: rep archive report.html
   virus       Scan an archive with the installed antivirus
+  h[=kind]    Checksums of files: sha256 (default), sha512, sha1, md5, crc32
+  hc          Check checksums: hc SHA256SUMS.txt, or hc file checksum
   bench       Measure the speed
 
 Switches
@@ -1072,6 +1076,9 @@ fn execute(args: &mut Args, ctx: &Arc<Ctx>) -> Result<i32> {
         })?;
         return Ok(if count == 0 { NO_FILES } else { 0 });
     }
+    if command == "h" || command.starts_with("h=") {
+        return checksums(args, command.strip_prefix("h=").unwrap_or("sha256"), ctx);
+    }
     match command.as_str() {
         "a" | "u" | "f" | "m" | "mf" => {
             let mut path = archive;
@@ -1323,6 +1330,29 @@ fn execute(args: &mut Args, ctx: &Arc<Ctx>) -> Result<i32> {
             print!("{}", verdict.output);
             return Ok(if verdict.clean { 0 } else { WARNING });
         }
+        "hc" => {
+            let shown = |name: &str, problem: Option<String>| match problem {
+                None => say(format!("{name}: OK")),
+                Some(p) => ctx.error(format!("{name}: {p}")),
+            };
+            let wrong = match args.names.first() {
+                None => hash::verify(&archive, ctx, &mut |name, problem| shown(name, problem))?,
+                Some(expected) => {
+                    let kind = hash::Kind::of(expected).ok_or_else(|| {
+                        Error::msg(format!(
+                            "{}: {expected}",
+                            tr("Ini bukan checksum", "This is not a checksum")
+                        ))
+                    })?;
+                    let found = hash::file(&archive, &[kind], ctx)?;
+                    let wrong = !found[0].eq_ignore_ascii_case(expected);
+                    let problem = wrong.then(|| tr("tidak cocok", "does not match").to_string());
+                    shown(&ctx::display(&archive), problem);
+                    u64::from(wrong)
+                }
+            };
+            return Ok(if wrong > 0 { BAD_CRC } else { 0 });
+        }
         "bench" => {
             let sample = bench::run(args.create.threads, ctx, |s| s.elapsed.as_secs() >= 5)?;
             println!(
@@ -1344,6 +1374,32 @@ fn execute(args: &mut Args, ctx: &Arc<Ctx>) -> Result<i32> {
     Ok(if ctx.errors() > 0 { WARNING } else { 0 })
 }
 
+/// Prints a line for each file, as `sha256sum` does.
+fn checksums(args: &Args, kind: &str, ctx: &Arc<Ctx>) -> Result<i32> {
+    let Some(kind) = hash::Kind::from_name(kind) else {
+        eprintln!(
+            "{}: {kind}",
+            tr("Jenis checksum tidak dikenal", "Unknown kind of checksum")
+        );
+        return Ok(USAGE);
+    };
+    let files: Vec<PathBuf> = std::iter::once(args.archive.clone())
+        .chain(args.names.iter().map(PathBuf::from))
+        .flat_map(|p| matching(&p))
+        .collect();
+    let size = |p: &PathBuf| p.metadata().map_or(0, |m| m.len());
+    ctx.stage("Checksum", files.iter().map(size).sum());
+    for path in files {
+        let name = path.to_string_lossy();
+        match hash::file(&path, &[kind], ctx) {
+            Ok(found) => println!("{}", hash::line(&found[0], &name)),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(e) => ctx.error(format!("{name}: {e}")),
+        }
+    }
+    Ok(if ctx.errors() > 0 { WARNING } else { 0 })
+}
+
 fn args_quiet(quiet: bool, silent: bool) -> bool {
     quiet || silent
 }
@@ -1358,7 +1414,8 @@ fn read_comment(file: &Path) -> Result<String> {
     Ok(encoding_rs::UTF_8.decode(&data).0.into_owned())
 }
 
-fn expand_archives(path: &Path) -> Vec<PathBuf> {
+/// The files a mask stands for, where the shell has not replaced it.
+fn matching(path: &Path) -> Vec<PathBuf> {
     let name = ctx::display(path);
     if path.exists() || !name.contains(['*', '?']) {
         return vec![path.to_path_buf()];
@@ -1370,9 +1427,16 @@ fn expand_archives(path: &Path) -> Vec<PathBuf> {
         .flatten()
         .filter(|e| mask::glob(&name, &e.file_name().to_string_lossy()))
         .map(|e| path.with_file_name(e.file_name()))
-        .filter(|p| p.is_file() && crate::volumes::first(p) == *p)
+        .filter(|p| p.is_file())
         .collect();
     out.sort();
+    out
+}
+
+fn expand_archives(path: &Path) -> Vec<PathBuf> {
+    let mut out = matching(path);
+    // Later volumes come with the first one.
+    out.retain(|p| p == path || crate::volumes::first(p) == *p);
     out
 }
 

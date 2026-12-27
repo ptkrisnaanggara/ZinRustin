@@ -112,6 +112,15 @@ pub struct Settings {
     /// Keep the folders and archives opened lately.
     pub history: bool,
     pub keep_log: bool,
+    /// Tell when long work is done while another window is in front.
+    pub notify: bool,
+    /// Ask GitHub once a day for a newer version.
+    pub check_updates: bool,
+    /// When that was done last, in seconds since 1970.
+    pub update_checked: i64,
+    /// The newest version known, and the one not to mention again.
+    pub update_latest: String,
+    pub update_skipped: String,
     pub start_folder: Option<PathBuf>,
     pub last_folder: Option<PathBuf>,
     /// Folder new archives go to; empty for the current one.
@@ -157,6 +166,11 @@ impl Default for Settings {
             threads: 0,
             history: true,
             keep_log: true,
+            notify: true,
+            check_updates: true,
+            update_checked: 0,
+            update_latest: String::new(),
+            update_skipped: String::new(),
             start_folder: None,
             last_folder: None,
             archive_folder: None,

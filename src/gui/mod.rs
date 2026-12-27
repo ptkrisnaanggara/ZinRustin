@@ -18,7 +18,7 @@ use crate::integrate::{self, Power};
 use crate::model::{Format, Listing};
 use crate::settings::{self, Column, Settings, Theme};
 use crate::util::{self, Deletion, TempDir};
-use crate::{formats, mask, modify, sfx, volumes};
+use crate::{formats, mask, modify, notify, sfx, update, volumes};
 use browser::{Opened, Row};
 use dialogs::Dialog;
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, RichText};
@@ -26,7 +26,9 @@ use icons::Icon;
 use job::{Finish, Job};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +66,7 @@ pub enum Action {
     Find,
     Info,
     Report,
+    Checksum,
     Benchmark,
     AddFavorite,
     Favorites,
@@ -77,6 +80,7 @@ pub enum Action {
     About,
     Help,
     Homepage,
+    Update,
     Up,
     Refresh,
     OpenItem,
@@ -112,6 +116,7 @@ impl Action {
         (Action::Find, NONE, Key::F3),
         (Action::Info, ALT, Key::I),
         (Action::Report, ALT, Key::G),
+        (Action::Checksum, ALT, Key::H),
         (Action::Benchmark, ALT, Key::B),
         (Action::AddFavorite, CTRL, Key::F),
         (Action::Settings, CTRL, Key::S),
@@ -164,6 +169,7 @@ impl Action {
             Action::Find => tr("Cari file...", "Find files..."),
             Action::Info => tr("Informasi arsip", "Archive information"),
             Action::Report => tr("Buat laporan...", "Generate report..."),
+            Action::Checksum => tr("Checksum file...", "File checksums..."),
             Action::Benchmark => tr("Uji kecepatan...", "Benchmark..."),
             Action::AddFavorite => tr("Tambahkan ke favorit", "Add to favorites"),
             Action::Favorites => tr("Atur favorit...", "Organize favorites..."),
@@ -177,6 +183,7 @@ impl Action {
             Action::About => tr("Tentang ZinRustin", "About ZinRustin"),
             Action::Help => tr("Bantuan", "Help"),
             Action::Homepage => tr("Halaman proyek", "Project page"),
+            Action::Update => tr("Periksa versi baru", "Check for a new version"),
             Action::Up => tr("Naik satu tingkat", "Up one level"),
             Action::Refresh => tr("Segarkan", "Refresh"),
             Action::OpenItem => tr("Buka", "Open"),
@@ -242,7 +249,16 @@ pub struct App {
     leave: bool,
     title: String,
     drives: Vec<PathBuf>,
+    /// The answer to the question for a newer version.
+    update: Option<Receiver<String>>,
+    /// The note about it was put away until the next start.
+    update_later: bool,
+    /// Notifications that are being shown.
+    notices: Vec<JoinHandle<()>>,
 }
+
+/// Shorter work gives no notification.
+const LONG_WORK: Duration = Duration::from_secs(10);
 
 pub fn power_combo(ui: &mut egui::Ui, power: &mut Power) {
     let label = |p| match p {
@@ -373,10 +389,75 @@ impl App {
             leave: false,
             title: String::new(),
             drives: drives(),
+            update: None,
+            update_later: false,
+            notices: Vec::new(),
         };
         app.refresh();
         app.launch(launch);
+        app.check_update();
         app
+    }
+
+    /// Asks for a newer version in the background, once a day.
+    fn check_update(&mut self) {
+        let now = chrono::Utc::now().timestamp();
+        let s = &self.settings;
+        if self.one_shot || !s.check_updates || !update::is_due(s.update_checked, now) {
+            return;
+        }
+        let (send, receive) = channel();
+        let egui = self.egui.clone();
+        self.update = Some(receive);
+        std::thread::spawn(move || {
+            // Without a network it is tried again at the next start.
+            if let Ok(version) = update::latest() {
+                let _ = send.send(version);
+                egui.request_repaint();
+            }
+        });
+    }
+
+    fn found_version(&mut self, version: String) {
+        self.settings.update_latest = version;
+        self.settings.update_checked = chrono::Utc::now().timestamp();
+    }
+
+    /// The note about a newer version, above the list.
+    fn update_note(&mut self, ui: &mut egui::Ui) {
+        let version = self.settings.update_latest.clone();
+        if self.one_shot
+            || self.update_later
+            || !self.settings.check_updates
+            || self.settings.update_skipped == version
+            || !update::is_newer(&version)
+        {
+            return;
+        }
+        egui::Panel::top("update").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.strong(format!(
+                    "ZinRustin {version} {}",
+                    tr("sudah tersedia.", "is available.")
+                ));
+                if ui
+                    .button(tr("Buka halaman unduhan", "Open the download page"))
+                    .clicked()
+                {
+                    let _ = util::open_external(update::page(&version));
+                    self.update_later = true;
+                }
+                if ui.button(tr("Nanti", "Later")).clicked() {
+                    self.update_later = true;
+                }
+                if ui
+                    .button(tr("Lewati versi ini", "Skip this version"))
+                    .clicked()
+                {
+                    self.settings.update_skipped.clone_from(&version);
+                }
+            });
+        });
     }
 
     fn launch(&mut self, launch: Launch) {
@@ -782,6 +863,7 @@ impl App {
                     settings::log(&format!("{}: {text}", job.title));
                 }
             }
+            self.notify(&job, result.as_ref().err(), failed);
             match result {
                 Ok(finish) => {
                     finish(self);
@@ -818,6 +900,64 @@ impl App {
                 next.start();
             }
         }
+    }
+
+    /// Checks the files a list of checksums names.
+    fn verify(&mut self, list: PathBuf) {
+        self.run(tr("Memeriksa checksum", "Checking checksums"), move |ctx| {
+            let mut lines = Vec::new();
+            let wrong = crate::hash::verify(&list, ctx, &mut |name, problem| {
+                let text = problem.as_deref().unwrap_or("OK");
+                lines.push((problem.is_some(), format!("{name}: {text}")));
+            })?;
+            let result = if wrong == 0 {
+                tr("Semua file cocok.", "All files match.").to_string()
+            } else {
+                let text = tr("file bermasalah", "files have problems");
+                format!("{} {text}", util::group(wrong))
+            };
+            lines.insert(0, (wrong > 0, result));
+            Ok(Box::new(move |app: &mut App| {
+                app.dialog = Some(Dialog::Messages {
+                    title: ctx::display(&list),
+                    lines,
+                });
+            }))
+        });
+    }
+
+    /// Tells about the end of long work when another window is in front.
+    fn notify(&mut self, job: &Job<App>, error: Option<&Error>, failed: bool) {
+        let away = self.egui.input(|i| {
+            let window = i.viewport();
+            window.focused == Some(false) || window.minimized == Some(true)
+        });
+        if !away
+            || !self.settings.notify
+            || job.took() < LONG_WORK
+            || job.ctx.is_cancelled()
+            || matches!(error, Some(Error::Cancelled))
+        {
+            return;
+        }
+        let title = match error {
+            Some(_) => tr("Gagal", "Failed"),
+            None if failed => tr("Selesai dengan kesalahan", "Finished with errors"),
+            None => tr("Selesai", "Finished"),
+        };
+        let text = match error {
+            Some(e) => format!("{}: {e}", job.title),
+            None => job.title.clone(),
+        };
+        self.egui
+            .send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Informational,
+            ));
+        self.notices.retain(|n| !n.is_finished());
+        self.notices.push(std::thread::spawn(move || {
+            // A desktop without notifications is nothing to complain about.
+            let _ = notify::show(title, &text);
+        }));
     }
 
     fn message(&mut self, title: &str, text: String) {
@@ -1323,6 +1463,11 @@ impl App {
                 }),
                 None => need(self),
             },
+            Action::Checksum => {
+                if self.opened.is_empty() && !archives.is_empty() {
+                    self.dialog = Some(Dialog::checksum(self, archives));
+                }
+            }
             Action::Benchmark => self.dialog = Some(Dialog::benchmark(self)),
             Action::AddFavorite => {
                 let (path, inner) = match self.opened.first() {
@@ -1374,6 +1519,7 @@ impl App {
                 self.dialog = Some(Dialog::Viewer(Box::new(viewer::Viewer::new(
                     "zinrustin.log".into(),
                     text,
+                    self.egui.input(|i| i.max_texture_side),
                 ))));
             }
             Action::ClearLog => {
@@ -1384,6 +1530,27 @@ impl App {
             Action::Homepage => {
                 let _ = util::open_external(crate::HOMEPAGE);
             }
+            Action::Update => self.run(Action::Update.label(), |_| {
+                let version = update::latest()?;
+                Ok(Box::new(move |app: &mut App| {
+                    app.found_version(version.clone());
+                    if !update::is_newer(&version) {
+                        let text = tr("Ini versi terbaru.", "This is the newest version.");
+                        let text = format!("ZinRustin {}. {text}", crate::VERSION);
+                        return app.message(Action::Update.label(), text);
+                    }
+                    let text = format!(
+                        "ZinRustin {version} {}",
+                        tr(
+                            "sudah tersedia. Buka halaman unduhannya?",
+                            "is available. Open its download page?"
+                        )
+                    );
+                    app.dialog = Some(Dialog::confirm(text, move |_| {
+                        let _ = util::open_external(update::page(&version));
+                    }));
+                }))
+            }),
             Action::Up => self.up(),
             Action::Refresh => {
                 self.folders.clear();
@@ -1452,9 +1619,35 @@ impl App {
     }
 
     fn view(&mut self) {
-        let Some(row) = self.current().filter(|r| !r.is_dir).cloned() else {
+        if let Some(row) = self.current().filter(|r| !r.is_dir).cloned() {
+            self.view_row(row, self.password());
+        }
+    }
+
+    /// The picture before (-1) or after (1) a row of the list.
+    fn near(&self, key: &str, step: isize) -> Option<&Row> {
+        let mut at = self.rows.iter().position(|r| r.key == key)?;
+        loop {
+            at = at.checked_add_signed(step)?;
+            let row = self.rows.get(at)?;
+            if !row.is_dir && viewer::is_picture(&row.name) {
+                return Some(row);
+            }
+        }
+    }
+
+    /// Goes on to another picture; the viewer stays until it is there.
+    fn step(&mut self, key: &str, step: isize, password: Option<String>) {
+        if !self.jobs.is_empty() {
             return;
-        };
+        }
+        if let Some(row) = self.near(key, step).cloned() {
+            self.point(&row.key);
+            self.view_row(row, password);
+        }
+    }
+
+    fn view_row(&mut self, row: Row, mut password: Option<String>) {
         let external = self.settings.external_viewer.trim().to_string();
         const LIMIT: u64 = 64 << 20;
         if !external.is_empty() {
@@ -1483,27 +1676,27 @@ impl App {
                 .into(),
             );
         }
-        let password = self.password();
         let archive = self.opened.last().map(|o| o.path.clone());
+        let side = self.egui.input(|i| i.max_texture_side);
         let name = row.name.clone();
         self.run(name.clone(), move |ctx| {
             let data = match (archive, row.index) {
-                (Some(archive), Some(index)) => {
-                    let mut password = password;
-                    loop {
-                        match formats::read_one(&archive, password.as_deref(), index, ctx) {
-                            Err(Error::Password(wrong)) => {
-                                let given = ctx.ui.password(&ctx::display(&archive), wrong);
-                                password = Some(given.ok_or(Error::Cancelled)?);
-                            }
-                            other => break other?,
+                (Some(archive), Some(index)) => loop {
+                    match formats::read_one(&archive, password.as_deref(), index, ctx) {
+                        Err(Error::Password(wrong)) => {
+                            let given = ctx.ui.password(&ctx::display(&archive), wrong);
+                            password = Some(given.ok_or(Error::Cancelled)?);
                         }
+                        other => break other?,
                     }
-                }
+                },
                 _ => std::fs::read(&row.key)?,
             };
+            let mut viewer = viewer::Viewer::new(name, data, side);
+            viewer.key = row.key;
+            viewer.password = password;
             Ok(Box::new(move |app: &mut App| {
-                app.dialog = Some(Dialog::Viewer(Box::new(viewer::Viewer::new(name, data))));
+                app.dialog = Some(Dialog::Viewer(Box::new(viewer)));
             }))
         });
     }
@@ -1765,6 +1958,8 @@ impl App {
                 self.item(ui, Action::Find, true, &mut out);
                 self.item(ui, Action::Info, archive, &mut out);
                 self.item(ui, Action::Report, archive, &mut out);
+                let on_disk = self.opened.is_empty() && archive;
+                self.item(ui, Action::Checksum, on_disk, &mut out);
                 self.item(ui, Action::Benchmark, true, &mut out);
             });
             ui.menu_button(tr("Favorit", "Favorites"), |ui| {
@@ -1848,6 +2043,7 @@ impl App {
             ui.menu_button(tr("Bantuan", "Help"), |ui| {
                 self.item(ui, Action::Help, true, &mut out);
                 self.item(ui, Action::Homepage, true, &mut out);
+                self.item(ui, Action::Update, true, &mut out);
                 self.item(ui, Action::About, true, &mut out);
             });
         });
@@ -2074,6 +2270,8 @@ impl App {
         ui.separator();
         self.item(ui, Action::Virus, archive, out);
         self.item(ui, Action::Info, archive, out);
+        let on_disk = self.opened.is_empty() && archive;
+        self.item(ui, Action::Checksum, on_disk, out);
     }
 
     fn list(&mut self, ui: &mut egui::Ui) -> Option<Action> {
@@ -2381,9 +2579,17 @@ fn branch(
 }
 
 impl eframe::App for App {
+    /// Goes on while the window is minimized, too.
+    fn logic(&mut self, _egui: &egui::Context, _frame: &mut eframe::Frame) {
+        self.poll_jobs();
+        if let Some(version) = self.update.as_ref().and_then(|u| u.try_recv().ok()) {
+            self.update = None;
+            self.found_version(version);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let egui = ui.ctx().clone();
-        self.poll_jobs();
         self.check_edited();
         #[cfg(target_os = "macos")]
         {
@@ -2419,6 +2625,7 @@ impl eframe::App for App {
             }
             ui.add_space(3.0);
         });
+        self.update_note(ui);
         if self.settings.show_status {
             egui::Panel::bottom("status").show(ui, |ui| self.status(ui));
         }
@@ -2505,6 +2712,13 @@ impl eframe::App for App {
             for job in &mut self.jobs {
                 job.question = None;
             }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // A window from a context menu closes as soon as its work is done.
+        let since = Instant::now();
+        while self.notices.iter().any(|n| !n.is_finished())
+            && since.elapsed() < Duration::from_secs(2)
+        {
             std::thread::sleep(Duration::from_millis(20));
         }
         let _ = self.settings.save();

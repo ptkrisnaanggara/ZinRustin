@@ -1,7 +1,7 @@
 //! The dialog windows.
 
 use super::job::Job;
-use super::viewer::Viewer;
+use super::viewer::{Shown, Viewer};
 use super::{browser, power_combo, Action, App};
 use crate::create::{self, ArchiveTime, Input, Method, StorePaths, UpdateMode};
 use crate::extract::{self, After, Overwrite, Paths, Update};
@@ -11,7 +11,7 @@ use crate::mask;
 use crate::model::{Comp, Format, Listing};
 use crate::settings::{Profile, Settings, Theme};
 use crate::util::{self, Deletion};
-use crate::{bench, ctx, find, modify, recovery, repair, sfx};
+use crate::{bench, ctx, find, hash, modify, recovery, repair, sfx};
 use eframe::egui::{self, Key, RichText, Ui};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -78,6 +78,7 @@ pub enum Dialog {
     Convert(Box<Convert>),
     Find(Box<Find>),
     Benchmark(Box<Benchmark>),
+    Checksum(Box<Checksum>),
     Settings(Box<Preferences>),
 }
 
@@ -149,6 +150,20 @@ pub struct Benchmark {
     sample: Arc<Mutex<bench::Sample>>,
     job: Option<Job<App>>,
     threads: usize,
+}
+
+/// The checksums of one file, by kind.
+type Sums = Option<Result<Vec<String>, String>>;
+
+pub struct Checksum {
+    files: Vec<PathBuf>,
+    /// One for each file; empty until it was read.
+    sums: Arc<Mutex<Vec<Sums>>>,
+    job: Option<Job<App>>,
+    kind: usize,
+    expected: String,
+    /// The only file is a list of the checksums of others.
+    is_list: bool,
 }
 
 pub struct Preferences {
@@ -425,6 +440,35 @@ impl Dialog {
         Dialog::Benchmark(Box::new(out))
     }
 
+    pub fn checksum(app: &App, files: Vec<PathBuf>) -> Dialog {
+        let sums: Arc<Mutex<Vec<Sums>>> = Arc::new(Mutex::new(vec![None; files.len()]));
+        let (out, paths) = (sums.clone(), files.clone());
+        let mut job = Job::new("", &app.egui, move |ctx| {
+            let size = |p: &PathBuf| p.metadata().map_or(0, |m| m.len());
+            ctx.stage("", paths.iter().map(size).sum());
+            for (i, path) in paths.iter().enumerate() {
+                let found = match hash::file(path, &hash::Kind::ALL, ctx) {
+                    Err(crate::Error::Cancelled) => return Err(crate::Error::Cancelled),
+                    other => other.map_err(|e| e.to_string()),
+                };
+                out.lock().unwrap()[i] = Some(found);
+            }
+            Ok(Box::new(|_: &mut App| {}))
+        });
+        job.start();
+        let sha256 = hash::Kind::ALL
+            .iter()
+            .position(|k| *k == hash::Kind::Sha256);
+        Dialog::Checksum(Box::new(Checksum {
+            is_list: files.len() == 1 && hash::read_list(&files[0]).is_some(),
+            files,
+            sums,
+            job: Some(job),
+            kind: sha256.unwrap_or_default(),
+            expected: String::new(),
+        }))
+    }
+
     pub fn settings(app: &App) -> Dialog {
         Dialog::Settings(Box::new(Preferences {
             new: app.settings.clone(),
@@ -438,7 +482,16 @@ impl Dialog {
     /// Draws the dialog; returns whether it stays open.
     pub fn show(&mut self, app: &mut App, egui: &egui::Context) -> bool {
         if let Dialog::Viewer(viewer) = self {
-            return viewer.show(egui);
+            let near = |step| viewer.is_picture() && app.near(&viewer.key, step).is_some();
+            let near = [near(-1), near(1)];
+            return match viewer.show(egui, near) {
+                Shown::Open => true,
+                Shown::Closed => false,
+                Shown::Step(step) => {
+                    app.step(&viewer.key, step, viewer.password.clone());
+                    true
+                }
+            };
         }
         let room = egui.content_rect().size() - egui::vec2(60.0, 110.0);
         egui::Modal::new(egui::Id::unique("dialog"))
@@ -800,6 +853,7 @@ impl Dialog {
             Dialog::Convert(convert) => convert.show(app, ui),
             Dialog::Find(find) => find.show(app, ui, room),
             Dialog::Benchmark(bench) => bench.show(app, ui),
+            Dialog::Checksum(checksum) => checksum.show(app, ui, room),
             Dialog::Settings(preferences) => preferences.show(app, ui, room),
         }
     }
@@ -2395,6 +2449,149 @@ impl Benchmark {
     }
 }
 
+/// What was pasted to compare with: a checksum, or a line of a list.
+fn pasted(text: &str) -> String {
+    let word = text.split_whitespace().next().unwrap_or_default();
+    // Written as `sha256:...` on some download pages.
+    let word = word.rsplit(':').next().unwrap_or_default();
+    word.to_lowercase()
+}
+
+impl Checksum {
+    fn show(&mut self, app: &mut App, ui: &mut Ui, room: egui::Vec2) -> bool {
+        if self.job.as_mut().is_some_and(|j| j.poll().is_some()) {
+            self.job = None;
+        }
+        let sums = self.sums.lock().unwrap().clone();
+        ui.set_width(720.0_f32.min(room.x));
+        ui.heading(tr("Checksum file", "File checksums"));
+        if let [Some(Err(problem))] = sums.as_slice() {
+            ui.colored_label(ui.visuals().error_fg_color, problem);
+        }
+        let error = ui.visuals().error_fg_color;
+        if let [path] = self.files.as_slice() {
+            ui.label(ctx::display(path));
+            let found = sums[0].as_ref().and_then(|s| s.as_ref().ok());
+            grid(ui, "checksums", |ui| {
+                for (i, kind) in hash::Kind::ALL.into_iter().enumerate() {
+                    ui.label(kind.name());
+                    let sum = found.map_or("", |f| f[i].as_str());
+                    ui.horizontal(|ui| {
+                        let copy = egui::Button::new(tr("Salin", "Copy"));
+                        if ui.add_enabled(found.is_some(), copy).clicked() {
+                            ui.ctx().copy_text(sum.to_string());
+                        }
+                        let text = RichText::new(sum).monospace();
+                        ui.add(egui::Label::new(text).truncate().selectable(true));
+                    });
+                    ui.end_row();
+                }
+            });
+        } else {
+            let kinds: Vec<(usize, &str)> = hash::Kind::ALL
+                .into_iter()
+                .enumerate()
+                .map(|(i, k)| (i, k.name()))
+                .collect();
+            combo(ui, "kind", &mut self.kind, &kinds);
+            egui::ScrollArea::both()
+                .max_height((room.y - 230.0).clamp(80.0, 320.0))
+                .auto_shrink([false, true])
+                .show_rows(ui, 20.0, self.files.len(), |ui, range| {
+                    for i in range {
+                        let text = match &sums[i] {
+                            None => RichText::new("..."),
+                            Some(Ok(found)) => RichText::new(&found[self.kind]).monospace(),
+                            Some(Err(e)) => RichText::new(e).color(error),
+                        };
+                        ui.horizontal(|ui| {
+                            ui.label(ctx::display(&self.files[i]));
+                            ui.add(egui::Label::new(text).extend().selectable(true));
+                        });
+                    }
+                });
+        }
+        if let Some(job) = &self.job {
+            ui.add(egui::ProgressBar::new(job.ctx.snapshot().fraction()).show_percentage());
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        ui.add_space(6.0);
+        ui.label(tr("Bandingkan dengan", "Compare with"));
+        ui.add(
+            egui::TextEdit::singleline(&mut self.expected)
+                .hint_text(tr("Tempel checksum di sini", "Paste a checksum here"))
+                .desired_width(f32::INFINITY),
+        );
+        let expected = pasted(&self.expected);
+        let same = sums.iter().position(|s| {
+            let found = s.as_ref().and_then(|s| s.as_ref().ok());
+            found.is_some_and(|f| f.contains(&expected))
+        });
+        match hash::Kind::of(&expected) {
+            _ if expected.is_empty() => {}
+            None => {
+                ui.colored_label(error, tr("Ini bukan checksum.", "This is not a checksum."));
+            }
+            Some(kind) => match same {
+                Some(i) => {
+                    let green = if ui.visuals().dark_mode {
+                        egui::Color32::from_rgb(110, 210, 120)
+                    } else {
+                        egui::Color32::from_rgb(20, 120, 40)
+                    };
+                    let text = format!(
+                        "{} {}: {}",
+                        kind.name(),
+                        tr("cocok", "matches"),
+                        ctx::display(&self.files[i])
+                    );
+                    ui.colored_label(green, RichText::new(text).strong());
+                }
+                None if self.job.is_some() => {}
+                None => {
+                    let text = format!("{} {}", kind.name(), tr("tidak cocok.", "does not match."));
+                    ui.colored_label(error, RichText::new(text).strong());
+                }
+            },
+        }
+        ui.add_space(8.0);
+        let mut stays = true;
+        ui.horizontal(|ui| {
+            if self.files.len() > 1 && ui.button(tr("Salin semua", "Copy all")).clicked() {
+                let lines: Vec<String> = (self.files.iter().zip(&sums))
+                    .filter_map(|(file, sums)| {
+                        let found = sums.as_ref()?.as_ref().ok()?;
+                        Some(hash::line(&found[self.kind], &ctx::display(file)))
+                    })
+                    .collect();
+                ui.ctx().copy_text(lines.join("\n"));
+            }
+            if self.is_list
+                && ui
+                    .button(tr(
+                        "Periksa file dalam daftar ini",
+                        "Check the files in this list",
+                    ))
+                    .clicked()
+            {
+                app.verify(self.files[0].clone());
+                stays = false;
+            }
+            if ui.button(tr("Tutup", "Close")).clicked() {
+                stays = false;
+            }
+        });
+        if ui.input(|i| i.key_pressed(Key::Escape)) && !egui::Popup::is_any_open(ui.ctx()) {
+            stays = false;
+        }
+        if let Some(job) = self.job.as_ref().filter(|_| !stays) {
+            job.ctx.cancel();
+        }
+        stays
+    }
+}
+
 fn optional_folder(ui: &mut Ui, label: &str, value: &mut Option<PathBuf>) {
     ui.label(label);
     let mut text = value
@@ -2435,6 +2632,9 @@ impl Preferences {
                 let mut new = self.new.clone();
                 new.recent.clone_from(&app.settings.recent);
                 new.last_folder.clone_from(&app.settings.last_folder);
+                new.update_checked = app.settings.update_checked;
+                new.update_latest.clone_from(&app.settings.update_latest);
+                new.update_skipped.clone_from(&app.settings.update_skipped);
                 if !new.history {
                     new.recent.clear();
                     new.recent_dest.clear();
@@ -2504,6 +2704,20 @@ impl Preferences {
                 ui.checkbox(
                     &mut s.keep_log,
                     tr("Catat operasi ke log", "Log operations"),
+                );
+                ui.checkbox(
+                    &mut s.notify,
+                    tr(
+                        "Beri tahu saat pekerjaan lama selesai",
+                        "Notify when long work is finished",
+                    ),
+                );
+                ui.checkbox(
+                    &mut s.check_updates,
+                    tr(
+                        "Periksa versi baru di GitHub sekali sehari",
+                        "Check GitHub for a new version once a day",
+                    ),
                 );
                 ui.checkbox(
                     &mut s.confirm_delete,
