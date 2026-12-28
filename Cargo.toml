@@ -1,6 +1,6 @@
 [package]
 name = "zinrustin"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "A full-featured archive manager for Linux, Windows and macOS: RAR, ZIP, 7z, TAR and more"
 authors = ["Krisna Anggara"]
@@ -60,7 +60,8 @@ tauri-winrt-notification = "0.9"
 winreg = "0.55"
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
-zbus = "5"
+# 5.19.1 fixes RUSTSEC-2026-0724.
+zbus = "5.19.1"
 
 # Files opened from the Finder, and its context menu.
 [target.'cfg(target_os = "macos")'.dependencies]

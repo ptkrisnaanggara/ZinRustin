@@ -88,3 +88,19 @@ fn checksums() {
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(code(&["h=nonsense", "SUMS"]), Some(7));
 }
+
+#[test]
+fn a_mask_that_matches_nothing_is_not_a_success() {
+    let temp = tempfile::tempdir().unwrap();
+    for args in [
+        ["t", "none*.zip"],
+        ["x", "none*.zip"],
+        ["l", "none*.zip"],
+        ["h", "none*.zip"],
+    ] {
+        let out = zin(temp.path(), &args);
+        assert_eq!(out.status.code(), Some(10), "{args:?}");
+        let error = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(error.contains("No files match"), "{args:?}: {error}");
+    }
+}
