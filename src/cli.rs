@@ -1139,6 +1139,9 @@ fn execute(args: &mut Args, ctx: &Arc<Ctx>) -> Result<i32> {
             let options = args.extract_options();
             // A mask works on several archives.
             let archives = expand_archives(&archive);
+            if archives.is_empty() {
+                return Ok(none_match(ctx));
+            }
             let mut failed = 0;
             let mut files = 0;
             for archive in archives {
@@ -1166,7 +1169,11 @@ fn execute(args: &mut Args, ctx: &Arc<Ctx>) -> Result<i32> {
         }
         "l" | "lt" | "lb" | "v" | "vt" | "vb" => {
             let mut password = password;
-            for archive in expand_archives(&archive) {
+            let archives = expand_archives(&archive);
+            if archives.is_empty() {
+                return Ok(none_match(ctx));
+            }
+            for archive in archives {
                 let listing = formats::list_asking(&archive, &mut password, ctx)?;
                 args.archive = archive;
                 print_listing(args, &listing)?;
@@ -1387,6 +1394,9 @@ fn checksums(args: &Args, kind: &str, ctx: &Arc<Ctx>) -> Result<i32> {
         .chain(args.names.iter().map(PathBuf::from))
         .flat_map(|p| matching(&p))
         .collect();
+    if files.is_empty() {
+        return Ok(none_match(ctx));
+    }
     let size = |p: &PathBuf| p.metadata().map_or(0, |m| m.len());
     ctx.stage("Checksum", files.iter().map(size).sum());
     for path in files {
@@ -1398,6 +1408,12 @@ fn checksums(args: &Args, kind: &str, ctx: &Arc<Ctx>) -> Result<i32> {
         }
     }
     Ok(if ctx.errors() > 0 { WARNING } else { 0 })
+}
+
+/// For a mask that stands for no file, which is not a success.
+fn none_match(ctx: &Ctx) -> i32 {
+    ctx.error(tr("Tidak ada file yang cocok", "No files match").to_string());
+    NO_FILES
 }
 
 fn args_quiet(quiet: bool, silent: bool) -> bool {
