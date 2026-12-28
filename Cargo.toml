@@ -1,6 +1,6 @@
 [package]
 name = "zinrustin"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "A full-featured archive manager for Linux, Windows and macOS: RAR, ZIP, 7z, TAR and more"
 authors = ["Krisna Anggara"]
