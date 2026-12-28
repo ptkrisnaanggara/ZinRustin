@@ -524,10 +524,10 @@ original to this project.
 - [yeslogic-fontconfig-sys 6.0.2](https://crates.io/crates/yeslogic-fontconfig-sys/6.0.2): MIT
 - [yoke 0.8.4](https://crates.io/crates/yoke/0.8.4): Unicode-3.0
 - [yoke-derive 0.8.4](https://crates.io/crates/yoke-derive/0.8.4): Unicode-3.0
-- [zbus 5.19.0](https://crates.io/crates/zbus/5.19.0): MIT
+- [zbus 5.19.1](https://crates.io/crates/zbus/5.19.1): MIT
 - [zbus-lockstep 0.5.2](https://crates.io/crates/zbus-lockstep/0.5.2): MIT
 - [zbus-lockstep-macros 0.5.2](https://crates.io/crates/zbus-lockstep-macros/0.5.2): MIT
-- [zbus_macros 5.19.0](https://crates.io/crates/zbus_macros/5.19.0): MIT
+- [zbus_macros 5.19.1](https://crates.io/crates/zbus_macros/5.19.1): MIT
 - [zbus_names 4.3.5](https://crates.io/crates/zbus_names/4.3.5): MIT
 - [zbus_xml 5.2.1](https://crates.io/crates/zbus_xml/5.2.1): MIT
 - [zcheapstr 1.4.0](https://crates.io/crates/zcheapstr/1.4.0): MIT

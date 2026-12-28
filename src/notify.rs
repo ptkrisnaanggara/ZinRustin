@@ -82,4 +82,23 @@ mod tests {
     fn shows() {
         super::show("ZinRustin", "Test \"1\" <b>&</b> 'é'").unwrap();
     }
+
+    /// A header field or flag from a newer D-Bus must be ignored: refusing the
+    /// message stops the connection being read (RUSTSEC-2026-0724).
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn unknown_parts_of_dbus_messages_are_ignored() {
+        use zbus::zvariant::{serialized, Endian};
+        // A little-endian method call with an unknown flag (0x80).
+        let mut bytes = vec![b'l', 1, 0x80, 1, 0, 0, 0, 0, 1, 0, 0, 0, 42, 0, 0, 0];
+        // Field 10, which does not exist, then the member and the path.
+        bytes.extend(b"\x0a\x01s\0\x01\0\0\0x\0\0\0\0\0\0\0");
+        bytes.extend(b"\x03\x01s\0\x04\0\0\0Ping\0\0\0\0");
+        bytes.extend(b"\x01\x01o\0\x01\0\0\0/\0\0\0\0\0\0\0");
+        let context = serialized::Context::new_dbus(Endian::Little, 0);
+        let data = serialized::Data::new(bytes, context);
+        // SAFETY: the bytes above are one whole message without file handles.
+        let message = unsafe { zbus::message::Message::from_bytes(data) }.unwrap();
+        assert_eq!(message.header().member().unwrap(), "Ping");
+    }
 }
