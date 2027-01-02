@@ -1,0 +1,62 @@
+# Releases a new version by itself: when CI has passed for a push to main and
+# Cargo.toml holds a version without a tag, this tags that commit and starts
+# the Release workflow on the tag. Pushes that keep the version do nothing.
+# If the tag was made but Release did not start, run Release by hand from the
+# Actions tab with the tag under "Use workflow from".
+name: Auto release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: auto-release
+
+jobs:
+  tag:
+    name: Tag a new version
+    # Only pushes to main: a pull request from a fork can have a branch that is
+    # called main too.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="v$version"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag exists: nothing to release."
+            exit 0
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$version is not a version like 1.2.3."
+            exit 1
+          fi
+          newest=$( (git tag --list 'v*'; echo "$tag") | sort -V | tail -1)
+          if [ "$newest" != "$tag" ]; then
+            echo "::error::$tag is older than $newest."
+            exit 1
+          fi
+          if ! grep -qE "^## .* in ${version//./\\.}$" .github/release-notes.md; then
+            echo "::error::.github/release-notes.md has no section for $version."
+            exit 1
+          fi
+          # A tag made with this token starts no workflow, so start it here.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$tag" -f sha="$(git rev-parse HEAD)"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
